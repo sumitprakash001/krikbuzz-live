@@ -1,0 +1,20 @@
+# One-click deploy on Render (Blueprint). Free plan: sleeps after 15 min with no traffic,
+# wakes in about a minute on the next visit, and starts with a fresh database after each restart.
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: BALL_INTERVAL_MS
+        value: "2500"
+      # Set these in the Render dashboard (never commit them):
+      - key: GROQ_API_KEY
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
