@@ -9,7 +9,6 @@ const q = {
   recent: db.prepare('SELECT id, user_id AS userId, name, text, created_at AS ts FROM chat WHERE match_id = ? AND id < ? ORDER BY id DESC LIMIT ?'),
 };
 
-// Sliding-window rate limit: 5 messages per 10 s per user. Uses Redis when scaled out, memory otherwise.
 const local = new Map();
 async function allow(key) {
   const now = Date.now();
@@ -42,7 +41,7 @@ async function post(matchId, user, rawText) {
   if (!text) return { status: 400, body: { error: 'Message text is required' } };
   if (text.length > 280) return { status: 400, body: { error: 'Messages are limited to 280 characters' } };
 
-  const rl = await allow(`${user.id}`); // every attempt counts, including blocked ones
+  const rl = await allow(`${user.id}`); 
   if (!rl.ok) {
     const retryAfter = Math.ceil(rl.retryAfterMs / 1000);
     return { status: 429, headers: { 'Retry-After': String(retryAfter) }, body: { error: `Slow down: max ${config.chatLimit} messages per ${config.chatWindowMs / 1000} seconds`, retryAfter } };

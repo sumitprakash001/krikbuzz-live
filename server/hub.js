@@ -1,8 +1,5 @@
 'use strict';
-// WebSocket hub: /ws?matchId=<id>&since=<seq>
-// On connect: snapshot, then every stored ball after `since` in order, then live events.
-// A per-connection high-water mark drops duplicates and back-fills any gap from the database,
-// so a client never sees a ball twice or out of order, even across instances.
+
 const { WebSocketServer } = require('ws');
 const store = require('./store');
 const bus = require('./bus');
@@ -18,7 +15,7 @@ function send(conn, msg) {
 function sendBall(conn, ball) {
   if (ball.seq <= conn.lastSeq) return; // already delivered
   if (ball.seq > conn.lastSeq + 1) {
-    // Gap (e.g. a pub/sub message raced the replay): back-fill from storage in order.
+    
     for (const b of store.ballsBetween(conn.matchId, conn.lastSeq, ball.seq)) { send(conn, b); conn.lastSeq = b.seq; }
   }
   send(conn, ball);
@@ -62,10 +59,8 @@ function onConnection(ws, matchId, sinceRaw) {
   ws.on('pong', () => { ws.isAlive = true; });
   const state = store.matchState(matchId);
   const since = sinceRaw != null && /^\d+$/.test(sinceRaw) ? Number(sinceRaw) : null;
-  // No `since`: start live from now (the snapshot carries the scoreboard + recent balls).
   const conn = { ws, matchId, lastSeq: since ?? state.lastSeq };
 
-  // Synchronous from here to registration: no live event can interleave with the replay.
   send(conn, { type: 'snapshot', state, replayFrom: conn.lastSeq });
   if (since != null) {
     const missed = store.ballsSince(matchId, since);
@@ -77,7 +72,6 @@ function onConnection(ws, matchId, sinceRaw) {
   broadcastPresence(matchId);
 
   ws.on('message', (data) => {
-    // Only app-level ping is accepted from clients; everything else goes through the REST API.
     try { if (JSON.parse(data).type === 'ping') send(conn, { type: 'pong', t: Date.now() }); } catch { /* ignore */ }
   });
   ws.on('close', () => {
@@ -88,7 +82,6 @@ function onConnection(ws, matchId, sinceRaw) {
 
 const presenceTimers = new Map();
 function broadcastPresence(matchId) {
-  // Debounced, local count only (each instance reports its own sockets).
   if (presenceTimers.has(matchId)) return;
   presenceTimers.set(matchId, setTimeout(() => {
     presenceTimers.delete(matchId);

@@ -1,5 +1,4 @@
 'use strict';
-// Pure cricket helpers: everything on the scoreboard is derived from stored balls.
 
 const TEAMS = {
   'Mumbai Monsoons': {
@@ -24,7 +23,6 @@ const pointsFor = (predicted, actual) => {
 const oversStr = (legalBalls) => `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
 const rate = (runs, legalBalls) => (legalBalls ? Math.round((runs * 600) / legalBalls) / 100 : 0);
 
-/** Aggregate one innings' balls (ordered by seq) into a full scorecard. */
 function inningsCard(balls) {
   if (!balls.length) return null;
   const first = balls[0];

@@ -1,6 +1,4 @@
 'use strict';
-// Ball simulator: drives always-live matches, looping forever (game after game).
-// State is rebuilt from stored balls, so a restart resumes exactly where it stopped.
 const store = require('./store');
 const bus = require('./bus');
 const config = require('./config');
@@ -26,7 +24,6 @@ class MatchSim {
     this.ctx = null;
   }
 
-  /** Rebuild the innings context from the database. */
   load() {
     const last = store.lastBall(this.match.id);
     if (!last) return this.newInnings({ game: 1, innings: 1, inningsNo: 1, target: null });
@@ -54,7 +51,6 @@ class MatchSim {
   }
 
   newInnings({ game, innings, inningsNo, target }) {
-    // Alternate who bats first each game.
     const firstIdx = (game - 1) % 2;
     const batIdx = inningsNo === 1 ? firstIdx : 1 - firstIdx;
     const battingTeam = this.teams[batIdx];
@@ -72,7 +68,6 @@ class MatchSim {
     const c = this.ctx;
     const bowlers = TEAMS[c.bowlingTeam].players.slice(6);
     const maxBalls = Math.ceil(this.overs / bowlers.length) * 6;
-    // Pick among the bowlers with the most quota left, so the 4-over cap can always be honoured.
     const left = (b) => maxBalls - (c.bowlerBalls[b] || 0);
     const ok = bowlers.filter((b) => b !== c.lastOverBowler && left(b) > 0);
     if (!ok.length) return randOf(bowlers.filter((b) => b !== c.lastOverBowler));
@@ -80,7 +75,6 @@ class MatchSim {
     return randOf(ok.filter((b) => left(b) === most));
   }
 
-  /** Generate, store and broadcast one delivery. */
   bowl() {
     if (!this.ctx) this.load();
     const c = this.ctx;
@@ -154,7 +148,6 @@ class MatchSim {
       else if (c.runs === c.target - 1) b.result = 'Match tied';
       else b.result = `${c.bowlingTeam} won by ${c.target - 1 - c.runs} run${c.target - 1 - c.runs === 1 ? '' : 's'}`;
     }
-    // Compact live figures so clients can render the scoreboard from the stream alone.
     const bs = (c.bat[b.batter] ||= { runs: 0, balls: 0, fours: 0, sixes: 0 });
     bs.runs += b.runsBat;
     if (b.extraType !== 'wd') bs.balls += 1;
@@ -171,12 +164,12 @@ class MatchSim {
     b.ts = Date.now();
 
     const saved = ingestBall(this.match.id, b);
-    if (b.inningsEnd) this.load(); // sets up the next innings (or next game: loops forever)
+    if (b.inningsEnd) this.load(); 
     return saved;
   }
 
   start(intervalMs) {
-    if (intervalMs) this.intervalMs = Math.max(200, Math.min(3000, intervalMs)); // spec: at least one ball every 3s
+    if (intervalMs) this.intervalMs = Math.max(200, Math.min(3000, intervalMs)); 
     this.stop();
     this.load();
     const tick = () => {
@@ -190,7 +183,6 @@ class MatchSim {
   get running() { return !!this.timer; }
 }
 
-// ---- Manager with leader election (only one instance bowls when scaled out) ----
 const sims = new Map();
 let isLeader = !config.redisUrl;
 const LOCK_KEY = 'krik:sim-leader';
@@ -233,7 +225,6 @@ function startAuto() {
   }
 }
 
-/** Admin control. Commands are applied on the leader; followers forward via the bus. */
 function control(matchId, { action = 'step', count = 1, intervalMs } = {}) {
   const s = sim(matchId);
   if (!s) return null;
@@ -266,7 +257,6 @@ bus.onEvent((matchId, msg) => {
 
 const status = (matchId) => ({ leader: isLeader, instance: config.instanceId, running: !!sims.get(matchId)?.running });
 
-/** On shutdown, hand leadership over immediately instead of waiting for the lock to expire. */
 async function release() {
   for (const s of sims.values()) s.stop();
   const redis = bus.getRedis();

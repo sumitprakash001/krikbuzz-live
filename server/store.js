@@ -43,7 +43,6 @@ const store = {
   ballsBetween: (matchId, after, before) => q.range.all(matchId, after, before).map(parse),
   gameBalls: (matchId, game) => q.game.all(matchId, game).map(parse),
   inningsBalls: (matchId, innings) => q.innings.all(matchId, innings).map(parse),
-  /** Insert with seq assigned inside a transaction (single writer per match, safe across processes). */
   insertBall: db.transaction((matchId, ball) => {
     const seq = q.maxSeq.get(matchId).s + 1;
     ball.seq = seq;
@@ -55,10 +54,8 @@ const store = {
   summaries: (matchId) => q.summaries.all(matchId).map((r) => JSON.parse(r.data)),
 };
 
-// Small cache: match state only changes when a ball lands.
 const stateCache = new Map();
 
-/** Full live state of a match, derived from stored balls. */
 store.matchState = function matchState(matchId) {
   const match = q.match.get(matchId);
   if (!match) return null;

@@ -3,8 +3,6 @@ const fs = require('fs');
 const path = require('path');
 const config = require('./config');
 
-// Node's built-in SQLite (node:sqlite, Node >= 22.13): nothing to compile on install, on any OS.
-// Hide its one-time "experimental" notice so the logs stay clean.
 const emitWarning = process.emitWarning;
 process.emitWarning = (w, ...rest) => {
   if (String(w && w.message ? w.message : w).includes('SQLite')) return;
@@ -20,13 +18,10 @@ try {
 
 fs.mkdirSync(path.dirname(path.resolve(config.dbPath)), { recursive: true });
 const db = new DatabaseSync(config.dbPath, { timeout: 5000 });
-// busy_timeout first: several instances may open the same file at the same moment.
 db.exec('PRAGMA busy_timeout = 5000;');
 db.exec('PRAGMA journal_mode = WAL;');
 db.exec('PRAGMA foreign_keys = ON;');
 
-// better-sqlite3-style transaction helper: db.transaction(fn) returns a function that runs fn atomically.
-// IMMEDIATE takes the write lock up front, so two instances sharing the file never interleave writes.
 let depth = 0;
 db.transaction = (fn) => (...args) => {
   const sp = `sp${depth}`;

@@ -49,8 +49,11 @@ before(async () => {
   fan2 = (await call('POST', '/api/auth/signup', { email: 'fan2@x.com', password: 'secret2', name: 'Fan Two' })).body;
   await sleep(2500); // let some balls land
 });
-after(() => { proc.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
-
+after(async () => {
+  proc.kill();
+  await new Promise((r) => proc.once('exit', r));
+  try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* Windows can hold the file a moment longer */ }
+});
 test('health', async () => {
   const r = await call('GET', '/api/health');
   assert.equal(r.status, 200);

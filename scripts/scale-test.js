@@ -1,6 +1,5 @@
 'use strict';
-// G1 check: two instances behind Redis. A fan on each instance must see the same balls and chat.
-// Usage: node scripts/scale-test.js http://localhost:8081 http://localhost:8082
+
 const WebSocket = require('ws');
 
 const [A, B] = process.argv.slice(2);

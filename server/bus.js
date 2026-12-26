@@ -1,5 +1,4 @@
 'use strict';
-// Event bus: in-process by default, Redis pub/sub when REDIS_URL is set (G1: scale the hub across instances).
 const { EventEmitter } = require('events');
 const config = require('./config');
 
@@ -8,7 +7,7 @@ const emitter = new EventEmitter();
 emitter.setMaxListeners(0);
 let pub = null;
 let sub = null;
-let redis = null; // general-purpose client (rate limits, leader lock)
+let redis = null; 
 
 async function init() {
   if (!config.redisUrl) return;
@@ -26,7 +25,6 @@ async function init() {
   console.log(`[bus] redis pub/sub on ${CHANNEL}`);
 }
 
-/** Publish to every instance (including this one). */
 function publish(matchId, msg) {
   if (pub) pub.publish(CHANNEL, JSON.stringify({ matchId, msg })).catch((e) => console.error('[bus] publish', e.message));
   else setImmediate(() => emitter.emit('event', matchId, msg));

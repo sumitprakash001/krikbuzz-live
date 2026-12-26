@@ -1,6 +1,5 @@
 'use strict';
-// Independent check of the ball log: recomputes every innings from scratch and compares with what was stored.
-// Usage: node scripts/verify-balls.js [baseUrl] [matchId]
+
 const base = process.argv[2] || 'http://localhost:8080';
 const matchId = process.argv[3] || 'demo';
 

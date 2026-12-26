@@ -12,8 +12,6 @@ const q = {
 };
 
 const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name, role: u.role });
-// JWT secret: JWT_SECRET if set; otherwise one random secret generated on first boot and stored in the
-// database, so no secret lives in the repo and every instance sharing the database agrees on it.
 let secret = config.jwtSecret;
 function jwtSecret() {
   if (secret) return secret;
@@ -33,7 +31,6 @@ function signup({ email, password, name } = {}) {
   if (typeof password !== 'string' || password.length < 6 || password.length > 200) fail(400, 'Password must be at least 6 characters');
   if (!name || name.length > 40) fail(400, 'Name is required (max 40 characters)');
   if (q.byEmail.get(email)) fail(409, 'An account with this email already exists');
-  // Roles are decided on the server: sign-up is always a fan unless the email is configured as an admin.
   const role = config.adminEmails.includes(email) ? 'admin' : 'fan';
   const info = q.insert.run(email, name, bcrypt.hashSync(password, 10), role, Date.now());
   const user = q.byId.get(Number(info.lastInsertRowid));
@@ -47,11 +44,9 @@ function login({ email, password } = {}) {
   return { token: sign(user), user: publicUser(user) };
 }
 
-/** Test logins, created on every boot if missing (free hosts wipe the disk on restart). */
 function seedAdmin() {
   const existing = q.byEmail.get(config.adminEmail);
   if (existing && existing.role !== 'admin') q.setRole.run('admin', existing.id);
-  // OR IGNORE: several instances may boot at the same moment against one database.
   const ins = db.prepare('INSERT OR IGNORE INTO users (email,name,password_hash,role,created_at) VALUES (?,?,?,?,?)');
   if (!existing) ins.run(config.adminEmail, 'Match Admin', bcrypt.hashSync(config.adminPassword, 10), 'admin', Date.now());
   if (config.demoFanEmail && !q.byEmail.get(config.demoFanEmail)) {
@@ -59,7 +54,6 @@ function seedAdmin() {
   }
 }
 
-/** Express middleware. `required=false` attaches req.user when a valid token is present. */
 const authenticate = (required = true) => (req, res, next) => {
   const h = req.headers.authorization || '';
   const token = h.startsWith('Bearer ') ? h.slice(7) : null;
@@ -67,7 +61,7 @@ const authenticate = (required = true) => (req, res, next) => {
     try {
       const payload = jwt.verify(token, jwtSecret());
       const user = q.byId.get(payload.sub);
-      if (user) req.user = publicUser(user); // role read fresh from the DB, never trusted from the token
+      if (user) req.user = publicUser(user); 
     } catch { /* invalid token */ }
   }
   if (required && !req.user) return res.status(401).json({ error: 'Authentication required' });

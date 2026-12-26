@@ -46,7 +46,6 @@ const create = db.transaction((matchId, userId, body) => {
   return { innings, over, bucket, points: null };
 });
 
-/** Score an over once it is complete (or the innings ended mid-over). Idempotent. */
 function scoreOver(matchId, innings, over) {
   const runs = q.overRuns.get(matchId, innings, over).r;
   const bucket = bucketFor(runs);

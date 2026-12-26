@@ -8,7 +8,7 @@ module.exports = {
   port: num(env.PORT, 8080),
   instanceId: env.INSTANCE_ID || `node-${crypto.randomBytes(3).toString('hex')}`,
   dbPath: env.DB_PATH || './data/krikbuzz.db',
-  jwtSecret: env.JWT_SECRET || '', // empty: a random secret is generated once and kept in the database
+  jwtSecret: env.JWT_SECRET || '', 
   jwtTtl: env.JWT_TTL || '7d',
   adminEmail: (env.ADMIN_EMAIL || 'admin@krikbuzz.local').toLowerCase(),
   adminPassword: env.ADMIN_PASSWORD || 'admin12345',
@@ -34,7 +34,7 @@ module.exports = {
   vapidSubject: env.VAPID_SUBJECT || 'mailto:admin@krikbuzz.local',
 };
 
-// Infer the provider from whichever key was supplied.
+
 const llm = module.exports.llm;
 if (!llm.provider) {
   if (env.GEMINI_API_KEY) llm.provider = 'gemini';

@@ -1,4 +1,3 @@
-/* Krikbuzz service worker: offline app shell + last scorecard, and wicket push notifications. */
 const SHELL = 'kb-shell-v2';
 const DATA = 'kb-data-v1';
 const SHELL_FILES = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest', '/icon.svg',
@@ -15,7 +14,6 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  // Scorecard + summaries: network first, fall back to the last copy we saw.
   if (/^\/api\/matches\/[^/]+(\/summaries)?$/.test(url.pathname)) {
     e.respondWith(fetch(e.request).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(DATA).then((c) => c.put(e.request, copy)); }
@@ -24,7 +22,6 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (url.pathname.startsWith('/api/') || url.pathname === '/ws') return;
-  // App shell: stale-while-revalidate.
   e.respondWith(caches.match(e.request).then((cached) => {
     const net = fetch(e.request).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(SHELL).then((c) => c.put(e.request, copy)); }

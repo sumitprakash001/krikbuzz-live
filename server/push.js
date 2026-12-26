@@ -1,5 +1,4 @@
 'use strict';
-// Bonus: Web Push notifications for wickets (VAPID). Keys are generated once and kept in the database.
 const webpush = require('web-push');
 const db = require('./db');
 const config = require('./config');

@@ -22,7 +22,6 @@ async function main() {
   app.disable('x-powered-by');
   app.use(express.json({ limit: '16kb' }));
   app.use((req, res, next) => { res.set('X-Instance', config.instanceId); next(); });
-  // Permissive CORS so a separately hosted client or a test harness can call the API.
   app.use('/api', (req, res, next) => {
     res.set('Access-Control-Allow-Origin', '*');
     res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');

@@ -1,4 +1,3 @@
-# Two hub instances sharing Redis pub/sub and one SQLite volume, behind nginx (G1).
 services:
   redis:
     image: redis:7-alpine

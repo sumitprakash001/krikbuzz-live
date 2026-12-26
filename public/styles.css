@@ -1,5 +1,3 @@
-/* Krikbuzz Live: "match-day paper" look. Warm newsprint page, a black TV-style scorebug,
-   condensed sports type, one red accent (the ball). */
 @font-face { font-family: "Barlow Condensed"; font-weight: 500; font-display: swap; src: url("./fonts/barlow-condensed-latin-500-normal.woff2") format("woff2"); }
 @font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url("./fonts/barlow-condensed-latin-600-normal.woff2") format("woff2"); }
 @font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url("./fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }

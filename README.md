@@ -13,9 +13,9 @@ Requires Node.js 22.13 or newer. Nothing is compiled during install, on Windows,
 
 ```bash
 npm install
-cp .env.example .env      # optional: add an LLM key, change test logins
+cp .env.example .env      
 npm start                 # http://localhost:8080
-npm test                  # end-to-end tests against a real server on a temporary database
+npm test                  
 ```
 
 Other scripts:

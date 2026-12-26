@@ -1,5 +1,4 @@
 'use strict';
-// What happens when a ball lands. Store + fan-out first (the hot path), then everything slow runs async.
 const db = require('./db');
 const store = require('./store');
 const bus = require('./bus');
@@ -12,7 +11,6 @@ function ingestBall(matchId, ball) {
   const saved = store.insertBall(matchId, ball);
   bus.publish(matchId, saved); // { type: 'ball', seq, ... }
 
-  // Predictions: score the over when it completes, or when the innings ends mid-over.
   if (saved.overComplete || saved.inningsEnd) {
     const res = predictions.scoreOver(matchId, saved.innings, saved.over);
     if (res) bus.publish(matchId, { type: 'over_scored', ...res });
@@ -20,7 +18,6 @@ function ingestBall(matchId, ball) {
   }
   bus.publish(matchId, { type: 'prediction_window', ...store.predictionWindow(saved, store.getMatch(matchId).overs) });
 
-  // Commentary never blocks the feed.
   commentaryFor(saved)
     .then((text) => {
       store.setCommentary(matchId, saved.seq, text);
