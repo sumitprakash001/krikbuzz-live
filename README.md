@@ -2,7 +2,7 @@
 
 A real-time cricket match centre for fans on their phones: a live scoreboard correct to the ball, ball-by-ball commentary, over-by-over predictions with a live leaderboard, moderated fan chat, and "Ask the match". A built-in simulator keeps a T20 match (`demo`) live forever, one ball every 2.5 seconds.
 
-**Live demo:** <add your deployed URL here>
+**Live demo:** https://krikbuzz-live-6r9w.onrender.com
 **Architecture:** see [ARCHITECTURE.md](ARCHITECTURE.md)
 
 **Stack:** Node 22.13+, Express 5, `ws` WebSockets, SQLite (Node's built-in `node:sqlite`, WAL mode), optional Redis pub/sub, any Gemini / Groq / OpenRouter / OpenAI-compatible LLM. The web client is plain HTML, CSS and JavaScript (no build step), mobile-first, with a PWA service worker.
