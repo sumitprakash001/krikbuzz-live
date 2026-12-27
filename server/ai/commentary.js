@@ -33,7 +33,19 @@ function templateCommentary(b) {
 }
 
 const SYSTEM = 'You are a lively cricket commentator. Write ONE line (max 25 words) of commentary for the delivery described in the JSON. '
-  + 'Use only facts in the JSON. Do not invent shot details that contradict it, player names, scores, or statistics not present. No hashtags, no emojis.';
+  + '"outcome" is exactly what happened on this ball: describe that and nothing else (never call a scoring ball a dot ball). '
+  + 'If you mention the over, call it "over <overNumber>". Use only facts in the JSON; invent no names, scores or statistics. No hashtags, no emojis.';
+
+function outcomeText(b) {
+  if (b.wicket) return `WICKET: ${b.playerOut} out, ${b.wicketKind}`;
+  if (b.extraType === 'wd') return `wide, ${b.extras} run${b.extras > 1 ? 's' : ''} added`;
+  if (b.extraType === 'nb') return `no-ball${b.runsBat ? `, and ${b.runsBat} off the bat${b.boundary ? ` (a ${b.boundary === 6 ? 'SIX' : 'FOUR'})` : ''}` : ''}`;
+  if (b.extraType === 'lb') return `${b.extras} leg bye${b.extras > 1 ? 's' : ''}`;
+  if (b.extraType === 'b') return `${b.extras} bye${b.extras > 1 ? 's' : ''}`;
+  if (b.boundary === 6) return 'SIX';
+  if (b.boundary === 4) return 'FOUR';
+  return b.runsBat === 0 ? 'dot ball, no run' : `${b.runsBat} run${b.runsBat > 1 ? 's' : ''} taken`;
+}
 
 let inflight = 0;
 async function commentaryFor(ball) {
@@ -41,9 +53,10 @@ async function commentaryFor(ball) {
     inflight += 1;
     try {
       const facts = {
+        outcome: outcomeText(ball),
         bowler: ball.bowler, batter: ball.batter, runsOffBat: ball.runsBat, extras: ball.extras, extraType: ball.extraType,
-        boundary: ball.boundary, wicket: ball.wicket, wicketKind: ball.wicketKind, playerOut: ball.playerOut, fielder: ball.fielder,
-        over: ball.score.overs, score: `${ball.score.runs}/${ball.score.wickets}`,
+        wicketKind: ball.wicketKind, playerOut: ball.playerOut, fielder: ball.fielder,
+        overNumber: ball.over + 1, scoreAfterBall: `${ball.score.runs}/${ball.score.wickets}`,
       };
       const text = await llm.complete({ system: SYSTEM, prompt: JSON.stringify(facts), maxTokens: 60, temperature: 0.9, timeout: 3000 });
       if (text) return text.split('\n')[0].replace(/^["']|["']$/g, '').slice(0, 220);

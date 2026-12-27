@@ -596,7 +596,7 @@
     setConn('', S.everConnected ? 'Reconnecting…' : 'Connecting…');
     const ws = new WebSocket(`${proto}://${origin.host}/ws?matchId=${encodeURIComponent(MATCH)}${since}`);
     S.ws = ws;
-    ws.onopen = () => { S.retry = 0; S.everConnected = true; setConn('live', 'Live'); banner(null); };
+    ws.onopen = () => { S.retry = 0; S.everConnected = true; stopPolling(); setConn('live', 'Live'); banner(null); };
     // App-level heartbeat: keeps proxies and free hosts (which idle out on no inbound traffic) from dropping us.
     const beat = setInterval(() => { if (ws.readyState === 1) ws.send('{"type":"ping"}'); }, 60000);
     ws.addEventListener('close', () => clearInterval(beat));
@@ -643,6 +643,7 @@
       if (!navigator.onLine) banner("You're offline. We'll catch up on every ball you miss when you're back.");
       const delay = Math.min(8000, 500 * 2 ** S.retry) * (0.7 + Math.random() * 0.6);
       S.retry += 1;
+      if (S.retry >= 2 && navigator.onLine) startPolling();
       S.retryTimer = setTimeout(connect, delay);
     };
     ws.onerror = () => ws.close();
@@ -663,6 +664,39 @@
   window.addEventListener('online', () => { banner(null); S.retry = 0; if (S.ws && S.ws.readyState === 1) setConn('live', 'Live'); else connect(); });
   window.addEventListener('offline', () => { setConn('down', 'Offline'); banner("You're offline. We'll catch up on every ball you miss when you're back."); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') connect(); });
+
+  // ---------- HTTP fallback (networks that block WebSockets) ----------
+  async function loadStateOverHttp() {
+    try {
+      const st = await api(`/matches/${MATCH}`);
+      if (S.lastSeq) return;
+      S.state = st; S.window = st.prediction;
+      S.feed = st.recentBalls || [];
+      S.lastSeq = st.lastSeq; S.live = S.feed[S.feed.length - 1] || null;
+      renderFeed(); renderScoreboard(); renderScorecard(); renderPredict(); loadOlderFeed();
+    } catch { /* the WebSocket snapshot or the next poll will fill it in */ }
+  }
+  let pollTimer = null;
+  let pollTick = 0;
+  function startPolling() {
+    if (pollTimer) return;
+    setConn('live', 'Live (polling)');
+    pollTimer = setInterval(async () => {
+      if (S.ws && S.ws.readyState === 1) { stopPolling(); return; }
+      try {
+        // Re-read a few recent balls too, so commentary that arrived after a ball is picked up.
+        const { balls } = await api(`/matches/${MATCH}/balls?since=${Math.max(0, S.lastSeq - 4)}`);
+        for (const b of balls) {
+          if (b.seq > S.lastSeq) onBall(b);
+          else if (b.commentary) onCommentary({ seq: b.seq, text: b.commentary });
+        }
+        setConn('live', 'Live (polling)');
+        pollTick += 1;
+        if (pollTick % 4 === 0) { loadLeaderboard(); if (S.tab === 'chat' || isDesktop()) loadChat(); }
+      } catch { setConn('down', navigator.onLine ? 'Reconnecting…' : 'Offline'); }
+    }, 2500);
+  }
+  function stopPolling() { clearInterval(pollTimer); pollTimer = null; }
 
   // ---------- boot ----------
   async function boot() {
@@ -690,7 +724,9 @@
       if (e.status === 404) { $('#sb-body').innerHTML = '<p class="state-msg error">This match does not exist.</p>'; return; }
       if (!S.state && !loadSnapshot()) $('#sb-body').innerHTML = `<p class="state-msg error">Couldn't reach Krikbuzz. ${esc(e.message)} Retrying…</p>`;
     }
+    await loadStateOverHttp();
     connect();
+    setTimeout(() => { if (!S.ws || S.ws.readyState !== 1) startPolling(); }, 6000);
     loadChat();
     loadLeaderboard();
     if (S.user) {
