@@ -39,6 +39,7 @@ async function main() {
   server.listen(config.port, () => {
     console.log(`[krikbuzz] ${config.instanceId} on :${config.port}  llm=${llm.info.provider}  redis=${config.redisUrl ? 'on' : 'off'}`);
     simulator.startAuto();
+    llm.selfTest().catch(() => {});
   });
 
   const shutdown = () => { server.close(); simulator.release().finally(() => bus.close()).finally(() => process.exit(0)); };

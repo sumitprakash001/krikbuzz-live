@@ -6,12 +6,13 @@ const config = require('../config');
 const { provider, apiKey, timeoutMs } = config.llm;
 const DEFAULT_MODELS = {
   gemini: 'gemini-2.0-flash',
-  groq: 'llama-3.1-8b-instant',
-  openrouter: 'meta-llama/llama-3.1-8b-instruct',
+  groq: 'openai/gpt-oss-20b', // llama-3.1-8b-instant was retired on Groq's free tier in Aug 2026
+  openrouter: 'openai/gpt-oss-20b',
   openai: 'gpt-4o-mini',
 };
 const model = config.llm.model || DEFAULT_MODELS[provider];
 const enabled = !!(provider && apiKey && model);
+const reasoning = /gpt-oss/i.test(model || '');
 
 let failures = 0;
 let openUntil = 0;
@@ -29,7 +30,7 @@ async function complete({ system, prompt, maxTokens = 120, temperature = 0.7, ti
   } catch (e) {
     failures += 1;
     if (failures >= 3) { openUntil = Date.now() + 30000; failures = 0; }
-    if (e.name !== 'AbortError') console.warn('[llm]', e.message);
+    console.warn('[llm]', e.name === 'AbortError' ? `timed out after ${timeout} ms` : e.message);
     return null;
   } finally {
     clearTimeout(timer);
@@ -46,7 +47,7 @@ async function gemini(system, prompt, maxTokens, temperature, signal) {
       generationConfig: { maxOutputTokens: maxTokens, temperature },
     }),
   });
-  if (!res.ok) throw new Error(`gemini ${res.status}`);
+  if (!res.ok) throw new Error(`gemini ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const j = await res.json();
   return j.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || null;
 }
@@ -61,13 +62,23 @@ async function openaiCompatible(system, prompt, maxTokens, temperature, signal) 
     method: 'POST', signal,
     headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
-      model, max_tokens: maxTokens, temperature,
+      model, temperature,
+      // Reasoning models (gpt-oss) spend tokens thinking before they answer: keep the thinking short
+      // and leave room for it, or the visible answer comes back empty.
+      ...(reasoning ? { reasoning_effort: 'low', max_tokens: Math.max(maxTokens, 600) } : { max_tokens: maxTokens }),
       messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
     }),
   });
-  if (!res.ok) throw new Error(`${provider} ${res.status}`);
+  if (!res.ok) throw new Error(`${provider} ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const j = await res.json();
   return j.choices?.[0]?.message?.content || null;
 }
 
-module.exports = { complete, enabled, info: { provider: enabled ? provider : 'none', model: enabled ? model : null } };
+/** Called once at startup: prints in the logs whether the configured LLM answers. */
+async function selfTest() {
+  if (!enabled) { console.log('[llm] no API key set: commentary, moderation and Ask use their non-AI fallbacks'); return; }
+  const out = await complete({ system: 'Reply with the single word OK.', prompt: 'ping', maxTokens: 5, temperature: 0, timeout: 15000 });
+  console.log(out ? `[llm] ${provider} / ${model} is working` : `[llm] ${provider} / ${model} did NOT answer: check the key and model (see the warning above)`);
+}
+
+module.exports = { complete, selfTest, enabled, info: { provider: enabled ? provider : 'none', model: enabled ? model : null } };
